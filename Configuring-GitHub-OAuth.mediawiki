@@ -1,0 +1,52 @@
+In this page, we will cover the steps on how to configure and enable GitHub OAuth2 flow
+
+__TOC__
+
+== Pre-requisites ==
+* A Github OAuth App
+* A Github organization
+* A team within the said organization
+* Janus
+* Janus Dashboard
+
+== Enabling GitHub OAuth Flow in Janus Dashboard ==
+=== Configuring Janus ===
+First we need to add the GitHub organization and team to trusted list in Janus configuration.<br/>
+This can be done by [https://github.com/hellofresh/janus/blob/290e99c57055f21f0e96ea5c89a5eaae1c72c134/janus.sample.toml#L118-L120 editing the configuration file] if the configuration is loaded from <code>janus.toml</code>, or by adding <code>GITHUB_ORGANIZATIONS</code> and <code>GITHUB_TEAMS</code> [https://github.com/hellofresh/janus/blob/290e99c57055f21f0e96ea5c89a5eaae1c72c134/pkg/config/specification.go#L95-L99 environment variables] otherwise.
+
+=== Adding an OAuth Server Proxy ===
+Now we need to add an OAuth Server proxy in Janus. This can be done through the dashboard or the administration endpoint [https://hellofresh.gitbooks.io/janus/auth/oauth.html manually]. This guide will assume that it's done via the dashboard.
+
+In the token strategy section, select <code>JWT</code> as the selected strategy, and add the GitHub OAuth App Client ID and Client Secret into the '''Secrets''' field. These values can be found in your [https://github.com/settings/developers GitHub settings page]. This will allow Janus to insert the Client Secret when forwarding a request if a matching Client ID is found within this list.
+
+Then we need to configure the Authorize and Token endpoint. For GitHub, the authorize endpoint should point to <code>https://github.com/login/oauth/authorize</code>, and the token endpoint should point to <code>https://github.com/login/oauth/access_token</code>.<br/>
+To keep the guide consistent, let's use <code>/auth/github/authorize</code> and <code>/auth/github/token</code> for the listen path of the respective endpoints.
+We will also need to allow <code>GET</code> method for the authorization endpoint, and <code>POST</code> method for the token endpoint.
+
+After saving the OAuth server, we need to restart Janus for the changes to take place, as the OAuth Server configurations are only loaded during startup at the time of writing.
+
+=== Configuring Janus Dashboard ===
+This step should be fairly simple: we need to define the following environment variables when starting the dashboard:
+* <code>REACT_APP_GITHUB_AUTHORIZE_URL</code>
+** This should point to Janus on the github authorize listen path.
+** e.g. <code>http://localhost:8081/auth/github/authorize</code>
+* <code>REACT_APP_GITHUB_CLIENT_ID</code>
+** This should be your GitHub OAuth App Client ID which can be found [https://github.com/settings/developers here].
+* <code>REACT_APP_GITHUB_SCOPE</code>
+** We only need the organization details, so we can put <code>read:org</code> here.
+* <code>REACT_APP_GITHUB_TOKEN_URL</code>
+** This should point to Janus on the github token listen path.
+** e.g. <code>http://localhost:8081/auth/github/token</code>
+
+And now, the GitHub OAuth should be working as an authentication method in Janus Dashboard.
+
+== Further reading ==
+* https://developer.github.com/v3/guides/basics-of-authentication/
+* https://developer.github.com/apps/building-oauth-apps/authorizing-oauth-apps/
+
+== Notes ==
+* <code>REACT_APP_GITHUB_AUTHORIZE_URL</code> can be pointed directly to <code>https://github.com/login/oauth/authorize</code> without getting forwarded through Janus. 
+** However, the same cannot be done with the token endpoint, as it will lack the CORS header when the response is received.<ref>https://github.com/isaacs/github/issues/330</ref>
+
+== References ==
+<references/>
